@@ -101,7 +101,8 @@ D="$TMP/sans-pack"
 lancer "$D"
 if [ "$CODE" -eq 0 ]; then ok "sort en 0"; else ko "devait sortir en 0 (code $CODE)" "$SORTIE"; fi
 for attendu in "server-name=Silooo" "level-name=silooo" "max-players=20" "transport=nethernet" "server-port=19142" \
-  "server-udp-ports=19143-19174" "allow-list=true" "content-log-file-enabled=true" "online-mode=true" "texturepack-required=true"; do
+  "server-udp-ports=19143-19174" "allow-list=true" "content-log-file-enabled=true" "online-mode=true" "texturepack-required=true" \
+  "script-watchdog-hang-threshold=10000"; do
   if grep -qxF -- "$attendu" "$D/server.properties"; then ok "server.properties contient $attendu"; else ko "server.properties devrait contenir $attendu" "$(cat "$D/server.properties" 2>&1)"; fi
 done
 if grep -q '{{' "$D/server.properties"; then ko "server.properties garde une marque non remplacée"; else ok "server.properties sans marque restante"; fi
@@ -197,6 +198,8 @@ refus 78 "nom de serveur avec point-virgule" 'BDS_SERVER_NAME=Silooo;Test'
 refus 78 "nom de monde avec une barre" BDS_LEVEL_NAME=../autre
 refus 78 "nom de monde qui commence par un point" BDS_LEVEL_NAME=.cache
 refus 78 "BDS_ALLOW_LIST=peut-etre" BDS_ALLOW_LIST=peut-etre
+refus 78 "BDS_SCRIPT_HANG_MS=500" BDS_SCRIPT_HANG_MS=500
+refus 78 "BDS_SCRIPT_HANG_MS=dix" BDS_SCRIPT_HANG_MS=dix
 refus 78 "SILOOO_CORE_URL sans schéma" SILOOO_CORE_URL=silooo-core:8080
 refus 78 "retour à la ligne dans le nom du serveur" "BDS_SERVER_NAME=$(printf 'a\nb')"
 SORTIE="$(bash "$START" --inconnue 2>&1)"
@@ -398,6 +401,7 @@ lancer "$A" SILOOO_MODE=attente SILOOO_API_KEY=cle-de-test SILOOO_PACK_DIR="$ATT
   BDS_ALLOW_LIST=true BDS_TRANSFERT_HOTE=203.0.113.10 BDS_TRANSFERT_PORT=19207 SILOOO_RESOURCE_PACK_DIR="$RACINE/resource-pack-attente"
 if [ "$CODE" -eq 0 ]; then ok "mode attente : rendu sans erreur"; else ko "mode attente : code 0 attendu (code $CODE)" "$SORTIE"; fi
 if [ "$(propriete "$A" allow-list)" = false ]; then ok "mode attente : liste blanche jamais exigée, même avec BDS_ALLOW_LIST=true"; else ko "mode attente : allow-list=false attendu" "$(propriete "$A" allow-list)"; fi
+if [ "$(propriete "$A" script-watchdog-hang-threshold)" = 30000 ]; then ok "mode attente : le watchdog tolère 30 s de blocage"; else ko "mode attente : script-watchdog-hang-threshold=30000 attendu" "$(propriete "$A" script-watchdog-hang-threshold)"; fi
 if [ "$(propriete "$A" level-name)" = attente ]; then ok "mode attente : monde « attente » par défaut"; else ko "mode attente : level-name attente attendu" "$(propriete "$A" level-name)"; fi
 if [ -f "$A/behavior_packs/silooo-attente/manifest.json" ] && [ ! -e "$A/behavior_packs/silooo" ]; then
   ok "mode attente : le pack est installé dans behavior_packs/silooo-attente, pas à la place du pack du jeu"

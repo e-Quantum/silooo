@@ -120,6 +120,11 @@ max_joueurs="${BDS_MAX_PLAYERS:-20}"
 # Minutes avant qu'un joueur immobile soit déconnecté (player-idle-timeout ; 0 : jamais). 30, le défaut de BDS, en jeu ;
 # 10 dans la salle d'attente, pour qu'un visiteur parti ne garde pas une place.
 if [ "$MODE" = jeu ]; then inactivite="${BDS_IDLE_MINUTES:-30}"; else inactivite="${BDS_IDLE_MINUTES:-10}"; fi
+# Millisecondes qu'un tick de script peut durer avant que le watchdog de BDS ne le juge bloqué
+# (script-watchdog-hang-threshold) et, avec script-watchdog-enable-shutdown, n'arrête le serveur. 10 000, le défaut
+# de BDS, en jeu ; 30 000 dans la salle d'attente : quand l'hôte manque de mémoire, BDS s'y fige plus de 10 s sans
+# que le script en soit la cause, et le watchdog l'arrêtait (plantages des 20 et 21 novembre 2026).
+if [ "$MODE" = jeu ]; then seuil_blocage="${BDS_SCRIPT_HANG_MS:-10000}"; else seuil_blocage="${BDS_SCRIPT_HANG_MS:-30000}"; fi
 if [ "$MODE" = jeu ]; then nom_monde="${BDS_LEVEL_NAME:-silooo}"; else nom_monde="${BDS_LEVEL_NAME:-attente}"; fi
 allow_list="${BDS_ALLOW_LIST:-true}"
 transfert_hote="${BDS_TRANSFERT_HOTE:-}"
@@ -157,6 +162,7 @@ if [[ $nom_serveur == *';'* ]]; then echec 78 "BDS_SERVER_NAME ne doit pas conte
 exiger_entier BDS_PORT "$port" 1 65535
 exiger_entier BDS_MAX_PLAYERS "$max_joueurs" 1 1000
 exiger_entier BDS_IDLE_MINUTES "$inactivite" 0 1440
+exiger_entier BDS_SCRIPT_HANG_MS "$seuil_blocage" 1000 60000
 
 analyser_plage BDS_UDP_PORTS "$udp_local"
 local_taille=$((PLAGE_FIN - PLAGE_DEBUT + 1))
@@ -391,6 +397,7 @@ declare -A VALEURS=(
   [BDS_LEVEL_NAME]="$nom_monde"
   [BDS_MAX_PLAYERS]="$((10#$max_joueurs))"
   [BDS_IDLE_MINUTES]="$((10#$inactivite))"
+  [BDS_SCRIPT_HANG_MS]="$((10#$seuil_blocage))"
   [BDS_PORT]="$((10#$port))"
   [BDS_UDP_PORTS_VALEUR]="$udp_valeur"
   [BDS_ALLOW_LIST]="$allow_list"

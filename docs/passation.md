@@ -229,6 +229,16 @@ routes. Depuis le 5 novembre à 15 h 31, le bot Discord (Oooscar) est à la dire
 
 ## Décisions prises sans Kr
 
+54. **La salle d'attente tient quand l'hôte se fige (21 novembre 2026, accord de Kr pour la corriger).** Elle s'est
+    arrêtée cinq fois du 20 au 21 novembre (watchdog « Hang ») puis est restée éteinte (`on-failure:5`). À chaque
+    arrêt, le swap du VPS était plein et le noyau prenait 35 à 85 % du processeur (sar) : BDS se figeait plus de 10 s
+    sans que le script en soit la cause. Tranché : seuil du watchdog réglable (`BDS_SCRIPT_HANG_MS`, 10 000 en jeu
+    comme avant, 30 000 dans la salle d'attente) et relances sans limite pour la seule salle d'attente
+    (`restart: on-failure`, Docker les espace jusqu'à une par minute ; `silooo-bds` garde `on-failure:5`, qui évite
+    une boucle de téléchargements sans zip). Le ménage du parcours charge au plus un tronçon toutes les 5 s (30 s
+    après un échec), les hologrammes laissés autour d'un départ sont retirés avant d'en poser d'autres, et la barre
+    latérale n'est refaite que si le tableau change.
+
 48. **La salle d'attente (7 novembre 2026).** Kr a choisi le port public 19142 pour la salle d'attente, le monde de
     test déplacé et ses testeurs transférés, et l'inscription Pionnier par code en jeu. Tranché sans Kr : un second
     serveur (`silooo-attente`, même image, `SILOOO_MODE=attente`) plutôt qu'une zone du monde du jeu, pour que les
@@ -657,6 +667,11 @@ routes. Depuis le 5 novembre à 15 h 31, le bot Discord (Oooscar) est à la dire
 
 ## Journal
 
+- **21 novembre 2026 : la salle d'attente ne s'arrête plus quand l'hôte se fige** (branche `claude/attente-stabilite`,
+  partie de `claude/attente-discord`, le code en ligne ; décision 54). Vérifié : `npm run check`, 1732 tests de
+  l'add-on, tests de `start.sh` (116), de `deploy.sh` (52) et du compose (85). Les tests de `verifier_site.mjs`
+  échouent ici (Chromium sans libatk sur le VPS) ; Gradle non lancé (rien de `core/` ne change, mémoire du VPS
+  saturée). Pas essayé avec un vrai client.
 - **7 novembre 2026, soir : salle d'attente v2** (branche `claude/salle-attente`, en local : ce VPS ne pousse pas).
   Records dans silooo-core, accueil sur le modèle de Hubyy, hologrammes, boussole sans verrou, transfert des testeurs
   par le menu, podium du lundi, paliers, rappels. Vérifié : tests du service (lobby, contrat, podium ; les tests SQL

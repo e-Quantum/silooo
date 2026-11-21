@@ -13,6 +13,16 @@ export interface Zone {
   readonly to: Bloc;
 }
 
+/** Ce qu'a fait un pas du ménage : rien à faire, un tronçon chargé, ou un tronçon qui n'a pas chargé. */
+export type PasMenage = "rien" | "charge" | "echec";
+
+/**
+ * Les secondes avant le pas suivant du ménage. Charger un tronçon (une zone de ticking de 48 × 48 blocs) coûte au
+ * serveur : au plus un toutes les 5 s, et 30 s après un échec, car le serveur est alors souvent à court (les plantages
+ * du 20 et du 21 novembre 2026 sont venus d'un hôte sans mémoire). Sans rien à faire, le contrôle reste à chaque seconde.
+ */
+export const PAUSES_MENAGE: Readonly<Record<PasMenage, number>> = { rien: 1, charge: 5, echec: 30 };
+
 /** La file ne grossit pas sans fin : au-delà, les plus anciens sont oubliés (le balayage reste là pour eux). */
 export const FILE_MAX = 500;
 const TRONCON = 16;

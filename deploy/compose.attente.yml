@@ -25,6 +25,8 @@ services:
       BDS_PUBLIC_IP: ${BDS_PUBLIC_IP:-}
       BDS_MAX_PLAYERS: ${BDS_ATTENTE_MAX_PLAYERS:-32}
       BDS_IDLE_MINUTES: ${BDS_ATTENTE_IDLE_MINUTES:-10}
+      # 30 s avant que le watchdog ne juge un script bloqué : l'hôte se fige parfois plus de 10 s (deploy/bds/start.sh).
+      BDS_SCRIPT_HANG_MS: ${BDS_ATTENTE_SCRIPT_HANG_MS:-30000}
       BDS_TRANSFERT_HOTE: ${BDS_TRANSFERT_HOTE:-}
       BDS_TRANSFERT_PORT: ${BDS_TRANSFERT_PORT:-}
       SILOOO_CORE_URL: ${SILOOO_CORE_URL:-}
@@ -45,7 +47,9 @@ services:
     networks: [silooo]
     # Un monde vide et peu de joueurs : bien moins que le 1,5 Gio du jeu. La consommation réelle se mesure au premier déploiement.
     mem_limit: 768m
-    restart: on-failure:5
+    # Relances sans limite (Docker les espace jusqu'à une par minute) : le watchdog de BDS arrête la salle d'attente quand
+    # l'hôte se fige, et avec on-failure:5 elle restait éteinte après cinq de ces arrêts (21 novembre 2026, 12 h 41 UTC).
+    restart: on-failure
     stdin_open: true
     tty: true
     stop_signal: SIGINT

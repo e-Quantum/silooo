@@ -28,7 +28,7 @@ import { consoleLogger, createRequestIdGenerator, describeError } from "../runti
 import { createFormPresenter } from "../ui/formulaires";
 import { construireAccueil, montrerAccueil } from "./accueil";
 import { lienAnime, montrerAffiche } from "./affiche";
-import { ajouter, cleBloc, dansZone, ecrireFile, lireFile, sansLesOccupes, zoneAutour, zonesDeBalayage, type Zone } from "./menage";
+import { ajouter, cleBloc, dansZone, ecrireFile, lireFile, PAUSES_MENAGE, sansLesOccupes, zoneAutour, zonesDeBalayage, type PasMenage, type Zone } from "./menage";
 import { couloirLibre, depart, estTombe, prochainBloc, surLeBloc, type Bloc, type Pas } from "./parcours";
 import { ecranPionnier } from "./pionnier";
 import { ATTENTE, nouveauPalier } from "./regles";
@@ -40,6 +40,8 @@ const BOUSSOLE = "minecraft:compass";
 const CASE_BOUSSOLE = 4;
 const HOLOGRAMME = "silooo:hologramme";
 const ETIQUETTE = "silooo_hologramme";
+/** Les hologrammes d'un départ sont à moins de 9 blocs de lui (vitrine.ts, HOLOGRAMMES) ; ceux d'un autre couloir, à 256. */
+const RAYON_HOLOGRAMMES = 10;
 /** Le joueur est déjà venu : propriété dynamique gardée par le monde, l'accueil change de ton. */
 const DEJA_VENU = "silooo:deja_venu";
 const BLOC_DEPART = "minecraft:quartz_block";
@@ -177,23 +179,34 @@ async function dansZoneChargee(dimension: Dimension, zone: Zone, action: () => v
   }
 }
 
+/** Les hologrammes que tient un couloir occupé (ceux d'un tronçon déchargé ne comptent pas : on ne les voit plus). */
+function hologrammesTenus(): Set<string> {
+  const tenus = new Set<string>();
+  for (const parRole of hologrammes.values()) {
+    for (const e of parRole.values()) if (e.isValid) tenus.add(e.id);
+  }
+  return tenus;
+}
+
 /** Les hologrammes chargés qu'aucun couloir occupé ne tient plus. */
 function retirerHologrammesOrphelins(dimension: Dimension): void {
-  const tenus = new Set<string>();
-  for (const parRole of hologrammes.values()) for (const e of parRole.values()) tenus.add(e.id);
+  const tenus = hologrammesTenus();
   for (const entite of dimension.getEntities({ type: HOLOGRAMME })) {
     if (!tenus.has(entite.id)) entite.remove();
   }
 }
 
-/** Un pas du ménage : vider la file, tronçon par tronçon, puis balayer une zone des premiers couloirs. */
-async function menage(): Promise<void> {
+/**
+ * Un pas du ménage : vider la file, tronçon par tronçon, puis balayer une zone des premiers couloirs. Rend « charge » ou
+ * « echec » quand il a dû charger un tronçon, « rien » sinon : la boucle espace les pas en fonction (PAUSES_MENAGE).
+ */
+async function menage(): Promise<PasMenage> {
   const dimension = world.getDimension("overworld");
   file = sansLesOccupes(file, occupes());
   const premier = file[0];
   if (premier !== undefined) {
     const zone = zoneAutour(premier);
-    await dansZoneChargee(dimension, zone, () => {
+    const charge = await dansZoneChargee(dimension, zone, () => {
       const restants = sansLesOccupes(file, occupes()).filter((b) => !(dansZone(b, zone) && retirer(dimension, b)));
       log.info(`ménage du parcours : ${file.length - restants.length} bloc(s) retiré(s)`);
       file = restants;
@@ -205,17 +218,21 @@ async function menage(): Promise<void> {
       const n = (essais.get(cle) ?? 0) + 1;
       essais.set(cle, n);
       file = file.filter((b) => cleBloc(b) !== cle);
-      if (n < ESSAIS_MAX) file.push(premier);
-      else log.warn(`ménage du parcours : ${cle} abandonné`);
+      if (n < ESSAIS_MAX) {
+        file.push(premier);
+      } else {
+        essais.delete(cle);
+        log.warn(`ménage du parcours : ${cle} abandonné`);
+      }
     } else {
       essais.delete(cle);
     }
     garderFile();
-    return;
+    return charge ? "charge" : "echec";
   }
   const zone = balayage[0];
-  if (zone === undefined) return;
-  await dansZoneChargee(dimension, zone, () => {
+  if (zone === undefined) return "rien";
+  const charge = await dansZoneChargee(dimension, zone, () => {
     const garde = new Set(occupes().map(cleBloc));
     const trouves = dimension.getBlocks(new BlockVolume(zone.from, zone.to), { includeTypes: [BLOC_DEPART, ...BLOCS] });
     let n = 0;
@@ -231,6 +248,7 @@ async function menage(): Promise<void> {
     world.setDynamicProperty(BALAYE, true);
     log.info("balayage du parcours terminé");
   }
+  return charge ? "charge" : "echec";
 }
 
 // ---------------------------------------------------------------- le classement de la barre latérale
@@ -239,14 +257,16 @@ async function menage(): Promise<void> {
  * La barre latérale, refaite à chaque tableau du service : l'objectif est recréé, puis rempli des lignes rendues par
  * silooo-core (une par XUID). Aucun score n'est rangé par joueur dans le monde : un joueur n'y figure jamais deux fois.
  */
-function afficherClassement(board: LobbyBoard): void {
+function afficherClassement(board: LobbyBoard): boolean {
   try {
     if (world.scoreboard.getObjective(OBJECTIF) !== undefined) world.scoreboard.removeObjective(OBJECTIF);
     const objectif = world.scoreboard.addObjective(OBJECTIF, ATTENTE_TEXTES.classement);
     for (const ligne of lignesClassement(board)) objectif.setScore(ligne.nom, ligne.score);
     world.scoreboard.setObjectiveAtDisplaySlot(DisplaySlotId.Sidebar, { objective: objectif, sortOrder: ObjectiveSortOrder.Descending });
+    return true;
   } catch (error) {
     log.warn(`classement non affiché : ${describeError(error)}`);
+    return false;
   }
 }
 
@@ -262,9 +282,12 @@ function poserHologrammes(dimension: Dimension, couloir: number): boolean {
     hologrammes.set(couloir, parRole);
   }
   const debut = depart(couloir).bloc;
-  for (const h of HOLOGRAMMES) {
-    const present = parRole.get(h.role);
-    if (present?.isValid) continue;
+  const aPoser = HOLOGRAMMES.filter((h) => parRole.get(h.role)?.isValid !== true);
+  if (aPoser.length === 0) return true;
+  // Un hologramme qu'un tronçon déchargé a gardé (départ précédent du couloir) revient avec lui : sans ce ménage, il
+  // restait sous le nouveau et ils s'empilaient de départ en départ.
+  retirerHologrammesLaisses(dimension, debut);
+  for (const h of aPoser) {
     try {
       const entite = dimension.spawnEntity(HOLOGRAMME, positionHologramme(debut, h));
       entite.addTag(ETIQUETTE);
@@ -275,6 +298,18 @@ function poserHologrammes(dimension: Dimension, couloir: number): boolean {
     }
   }
   return true;
+}
+
+/** Les hologrammes chargés autour d'un départ qu'aucun couloir ne tient. */
+function retirerHologrammesLaisses(dimension: Dimension, debut: Bloc): void {
+  const tenus = hologrammesTenus();
+  try {
+    for (const entite of dimension.getEntities({ type: HOLOGRAMME, location: auDessus(debut), maxDistance: RAYON_HOLOGRAMMES })) {
+      if (!tenus.has(entite.id)) entite.remove();
+    }
+  } catch (error) {
+    log.warn(`hologrammes laissés non retirés : ${describeError(error)}`);
+  }
 }
 
 function retirerHologrammes(couloir: number): void {
@@ -308,9 +343,14 @@ function menageHologrammes(): void {
 
 // ---------------------------------------------------------------- le service
 
+/** Le dernier tableau affiché : un tableau identique (toutes les minutes, à chaque course) ne refait pas la barre latérale. */
+let tableauAffiche: string | undefined;
+
 function recevoirTableau(board: LobbyBoard): void {
   tableau = board;
-  afficherClassement(board);
+  const signature = JSON.stringify(board);
+  if (signature === tableauAffiche) return;
+  tableauAffiche = afficherClassement(board) ? signature : undefined;
   rafraichirHologrammes();
 }
 
@@ -558,11 +598,16 @@ function main(): void {
     const course = courses.get(id);
     if (course === undefined) return;
     courses.delete(id);
-    const dimension = event.player.dimension;
+    // Le parcours n'existe que dans l'overworld (demarrer) : lire la dimension d'un joueur qui part pouvait lever une
+    // erreur, et sa course n'était alors jamais rangée.
     // Son tronçon part souvent avec lui : ce qui ne se retire pas tout de suite va dans la file du ménage.
     system.run(() => {
-      retirerOuPlusTard(dimension, [course.actuel.bloc, course.suivant.bloc, depart(course.couloir).bloc]);
-      retirerHologrammes(course.couloir);
+      try {
+        retirerOuPlusTard(world.getDimension("overworld"), [course.actuel.bloc, course.suivant.bloc, depart(course.couloir).bloc]);
+        retirerHologrammes(course.couloir);
+      } catch (error) {
+        log.warn(`départ d'un joueur : ${describeError(error)}`);
+      }
     });
   });
 
@@ -591,11 +636,19 @@ function main(): void {
     }
   }, 2);
 
+  // Charger un tronçon coûte au serveur : après un pas qui en a chargé un, le suivant attend (PAUSES_MENAGE).
+  let repriseMenage = 0;
   enBoucle(MENAGE_SECONDES, () => {
-    if (!menagePret || menageEnCours) return;
+    if (!menagePret || menageEnCours || Date.now() < repriseMenage) return;
     menageEnCours = true;
     void menage()
-      .catch((error: unknown) => log.warn(`ménage du parcours : ${describeError(error)}`))
+      .then((pas) => {
+        repriseMenage = Date.now() + PAUSES_MENAGE[pas] * 1000;
+      })
+      .catch((error: unknown) => {
+        repriseMenage = Date.now() + PAUSES_MENAGE.echec * 1000;
+        log.warn(`ménage du parcours : ${describeError(error)}`);
+      })
       .finally(() => {
         menageEnCours = false;
       });

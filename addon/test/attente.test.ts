@@ -3,7 +3,7 @@ import { it } from "node:test";
 import { createCoreApi } from "../src/api";
 import type { CoreClient } from "../src/http";
 import { couloirLibre, depart, estTombe, prochainBloc, REGLES, surLeBloc, trouMax, type Pas } from "../src/attente/parcours";
-import { ajouter, dansZone, ecrireFile, FILE_MAX, lireFile, sansLesOccupes, zoneAutour, zonesDeBalayage } from "../src/attente/menage";
+import { ajouter, dansZone, ecrireFile, FILE_MAX, lireFile, PAUSES_MENAGE, sansLesOccupes, zoneAutour, zonesDeBalayage } from "../src/attente/menage";
 import { ecranPionnier } from "../src/attente/pionnier";
 import type { ActionBase } from "../src/protocol";
 import type { ActionFormSpec, FormAnswer } from "../src/ui/formulaires";
@@ -310,4 +310,10 @@ it("le balayage couvre chaque départ sans recouvrement entre couloirs", () => {
     assert.equal(zones.filter((z) => dansZone(debut, z)).length, 1, `couloir ${c}`);
   }
   assert.ok(zones.every((z) => z.from.x % 16 === 0 && z.from.z % 16 === 0));
+});
+
+it("le ménage s'espace après un tronçon chargé, et davantage après un échec", () => {
+  assert.equal(PAUSES_MENAGE.rien, 1);
+  assert.ok(PAUSES_MENAGE.charge >= 5, "un tronçon chargé au plus toutes les 5 s");
+  assert.ok(PAUSES_MENAGE.echec > PAUSES_MENAGE.charge, "un échec attend plus longtemps qu'un succès");
 });
