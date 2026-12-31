@@ -19,8 +19,7 @@ import org.junit.jupiter.api.Test
 
 /**
  * Les quatre pages légales (docs/site.md, « Légal ») : publiques, dans les deux modes du site. Ce sont des brouillons à
- * faire relire par Kr : les trous se marquent « À compléter par Kr. » et ne restent que sur les mentions légales et les
- * conditions de vente.
+ * faire relire par Kr : les trous se marquent « À compléter par Kr. » et ne restent que sur les mentions légales.
  */
 class SiteLegalTest {
     private val mojang = "NOT AN OFFICIAL MINECRAFT SERVICE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT."
@@ -31,7 +30,7 @@ class SiteLegalTest {
 
     private val pages = listOf(
         LegalPage("/mentions-legales/", "Mentions légales", mojang, hasGaps = true),
-        LegalPage("/cgv/", "Conditions de vente", "L221-28", hasGaps = true),
+        LegalPage("/cgv/", "Conditions de vente", "L221-28", hasGaps = false),
         LegalPage("/confidentialite/", "Confidentialité", "trente jours", hasGaps = false),
         LegalPage("/parents/", "Note aux parents", "13 ans", hasGaps = false),
     )
@@ -88,6 +87,8 @@ class SiteLegalTest {
                     val body = mainContent(client.get(page.path).bodyAsText())
                     assertTrue(body.contains(page.phrase), "${page.path} (${mode.word}) : « ${page.phrase} » manque")
                 }
+                val terms = mainContent(client.get("/cgv/").bodyAsText())
+                assertTrue(terms.contains("CM2C") && terms.contains("https://www.cm2c.net/"), "cgv (${mode.word}) : le médiateur")
                 val legal = mainContent(client.get("/mentions-legales/").bodyAsText())
                 assertTrue(legal.contains("Silooo est un serveur indépendant."), "mentions-legales (${mode.word})")
                 assertTrue(legal.contains("OVH SAS, 2 rue Kellermann, 59100 Roubaix, France"), "mentions-legales (${mode.word}) : l'hébergeur")
@@ -99,7 +100,7 @@ class SiteLegalTest {
     }
 
     @Test
-    @DisplayName("« À compléter par Kr. » reste sur les mentions légales et les conditions de vente, jamais sur confidentialité ni parents")
+    @DisplayName("« À compléter par Kr. » reste sur les mentions légales, jamais sur les trois autres pages")
     fun gapsOnlyWhereExpected() {
         for (mode in SiteMode.entries) {
             withSite(mode) { client ->
