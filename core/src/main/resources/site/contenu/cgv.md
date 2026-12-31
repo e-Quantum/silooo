@@ -70,9 +70,13 @@ Aucune monnaie ne s'échange entre joueurs.
 Pour une réclamation, écris au contact des [mentions légales](/mentions-legales/). Donne ton gamertag et la date de
 l'achat.
 
-Si le désaccord reste entier, tu peux saisir gratuitement un médiateur de la consommation.
+Si la réponse ne règle pas le désaccord, tu peux saisir gratuitement le médiateur de la consommation :
 
-- Médiateur de la consommation : À compléter par Kr.
+- Médiateur : CM2C, Centre de la Médiation de la Consommation de Conciliateurs de Justice
+- Adresse : 49 rue de Ponthieu, 75008 Paris
+- Téléphone : 01 89 47 00 14, du lundi au vendredi, de 10 h à 12 h
+- Courriel : declarer-un-litige@cm2c.net
+- Site, pour déposer ta demande en ligne : [cm2c.net](https://www.cm2c.net/)
 
 ## Droit applicable
 

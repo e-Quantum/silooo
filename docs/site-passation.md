@@ -560,7 +560,7 @@ plus. Ce qui les remplace, tout à valider :
   sont celles du plan de construction : Kr peut en changer l'ordre ou les mots dans les fichiers.
 - `contenu/mentions-legales.md`, `cgv.md`, `confidentialite.md`, `parents.md` : quatre brouillons entiers. Les
   hypothèses prises : les lignes « À compléter par Kr. » (nom, Siret et adresse de la micro-entreprise, courriel de
-  contact, médiateur de la consommation), l'hébergeur OVH SAS (2 rue Kellermann, 59100 Roubaix, sans téléphone), les
+  contact ; le médiateur, lui, est rempli depuis le 31 décembre 2026 : CM2C, texte à valider par Kr), l'hébergeur OVH SAS (2 rue Kellermann, 59100 Roubaix, sans téléphone), les
   durées (le journal du tchat relié trente jours, et celles de la page de confidentialité), le journal du tchat relié
   lu pour la modération, les données que le bot Oooscar garde, le contrôle parental de Microsoft, le recours à la CNIL,
   « 13 ans » et « 18 ans » en chiffres, le tutoiement de la page des parents, la case de renonciation L221-28 décrite
